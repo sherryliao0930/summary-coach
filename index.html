@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>從選擇題，摘出會說話的重點</title>
+    <!-- 分享網址時的預覽說明。沒有這段，預覽會去抓畫面上的零碎文字 -->
+    <meta name="description" content="閱讀理解摘要教學工具：一畫重點、二要刪補、三順邏輯、四串成話，帶學生從選擇題摘出會說話的重點。">
+    <meta property="og:title" content="從選擇題，摘出會說話的重點">
+    <meta property="og:description" content="閱讀理解摘要教學工具：一畫重點、二要刪補、三順邏輯、四串成話。">
+    <meta property="og:type" content="website">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
@@ -341,7 +346,7 @@
     <!-- 頂部字體控制列 -->
     <div class="bg-white border-b border-gray-200 py-2 px-4 flex flex-wrap justify-between items-center gap-x-4 gap-y-2 text-sm text-gray-500 shadow-sm z-10 relative">
         <div class="flex items-center gap-3">
-            <span id="saveStatus" class="text-gray-400 font-medium whitespace-nowrap">自動儲存中…</span>
+            <span id="saveStatus" class="text-gray-400 font-medium whitespace-nowrap"></span>
             <button id="btnClearAll" class="px-3 py-1 border border-gray-300 rounded hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition font-medium whitespace-nowrap">清除全部</button>
         </div>
         <div class="flex items-center">
@@ -1389,13 +1394,15 @@
                 connCategories.innerHTML = '';
                 connectiveGroups.forEach((group, i) => {
                     const tone = connTone[group.tone];
-                    // 固定五欄，每顆等寬；窄螢幕靠縮字級塞下，不改欄數
+                    // 固定五欄，每顆等寬。
+                    // 不加 whitespace-nowrap：字放不下時寧可折行，也不要溢出到隔壁按鈕。
+                    // grid 的同列高度會自動對齊，折行也不會參差。
                     const btn = document.createElement('button');
-                    btn.className = 'conn-cat-btn w-full px-1 py-2 text-xs sm:text-sm md:text-base font-bold rounded-lg border shadow-sm transition text-center whitespace-nowrap ' +
+                    btn.className = 'conn-cat-btn w-full min-w-0 px-1 py-2 text-xs sm:text-sm xl:text-base font-bold rounded-lg border shadow-sm transition text-center leading-tight ' +
                         (openConnIndex === i ? tone.chipOn : tone.chip);
 
                     const dot = document.createElement('span');
-                    dot.className = 'mr-1 opacity-70';
+                    dot.className = 'mr-1 opacity-70 text-[0.7em]';
                     dot.textContent = '●';
                     btn.appendChild(dot);
 
@@ -1590,9 +1597,9 @@
             });
 
             // 初始化啟動：有存檔就接續上次，沒有才開一題空白
+            // 還沒有任何存檔動作前不顯示狀態文字，避免干擾畫面
             if (!loadState()) {
                 createNewQuestion();
-                setSaveStatus('自動儲存已開啟', 'idle');
             }
         });
     </script>
