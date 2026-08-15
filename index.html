@@ -1394,11 +1394,10 @@
                 connCategories.innerHTML = '';
                 connectiveGroups.forEach((group, i) => {
                     const tone = connTone[group.tone];
-                    // 固定五欄，每顆等寬。
-                    // 不加 whitespace-nowrap：字放不下時寧可折行，也不要溢出到隔壁按鈕。
-                    // grid 的同列高度會自動對齊，折行也不會參差。
+                    // 固定五欄，每顆等寬。字級由 fitConnCategoryText() 依實際寬度算出，
+                    // 確保十顆都是單行；萬一算出來仍放不下，才允許折行而不是溢出到隔壁。
                     const btn = document.createElement('button');
-                    btn.className = 'conn-cat-btn w-full min-w-0 px-1 py-2 text-xs sm:text-sm xl:text-base font-bold rounded-lg border shadow-sm transition text-center leading-tight ' +
+                    btn.className = 'conn-cat-btn w-full min-w-0 px-1 py-2 text-sm font-bold rounded-lg border shadow-sm transition text-center leading-tight ' +
                         (openConnIndex === i ? tone.chipOn : tone.chip);
 
                     const dot = document.createElement('span');
@@ -1424,7 +1423,52 @@
                     });
                     connCategories.appendChild(btn);
                 });
+
+                fitConnCategoryText();
             }
+
+            // 量出實際可用寬度，往下找到剛好不折行的字級。
+            // 不用固定字級或 vw，是因為各裝置的中文字型寬度差異很大，
+            // 只有實測才能保證十顆都是單行。
+            function fitConnCategoryText() {
+                const chips = [...connCategories.querySelectorAll('.conn-cat-btn')];
+                if (!chips.length) return;
+
+                // 取最窄的一顆的可用內寬
+                let avail = Infinity;
+                chips.forEach(c => {
+                    const cs = getComputedStyle(c);
+                    avail = Math.min(avail, c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+                });
+                if (!isFinite(avail) || avail <= 0) return;
+
+                // 最長的分類名稱
+                const longest = connectiveGroups.reduce((a, g) => g.name.length > a.length ? g.name : a, '');
+
+                const probe = document.createElement('span');
+                const cs0 = getComputedStyle(chips[0]);
+                probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;';
+                probe.style.fontFamily = cs0.fontFamily;
+                probe.style.fontWeight = cs0.fontWeight;
+                probe.textContent = '● ' + longest;   // 圓點以全尺寸估算，偏保守
+                document.body.appendChild(probe);
+
+                let size = 16;
+                for (; size > 10; size--) {
+                    probe.style.fontSize = size + 'px';
+                    if (probe.getBoundingClientRect().width <= avail - 4) break;
+                }
+                probe.remove();
+
+                chips.forEach(c => { c.style.fontSize = size + 'px'; });
+            }
+
+            // 平板轉向會改變寬度，必須重新計算
+            let connFitTimer = null;
+            window.addEventListener('resize', () => {
+                clearTimeout(connFitTimer);
+                connFitTimer = setTimeout(fitConnCategoryText, 150);
+            });
 
             function makeWordButton(word) {
                 const b = document.createElement('button');
