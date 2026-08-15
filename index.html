@@ -1,0 +1,1600 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>從選擇題，摘出會說話的重點</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Serif TC', serif;
+            background-color: #F8F9FA; /* 非常淺的暖灰白背景 */
+            color: #4A4A4A;
+        }
+
+        /* 標題漸層背景 (馬卡龍色系) */
+        .header-bg {
+            background: linear-gradient(135deg, #E0F2F1 0%, #FFF9C4 50%, #FFECB3 100%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header-bg::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.4) 0%, transparent 60%);
+            z-index: 1;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 2;
+        }
+
+        .text-highlight {
+            background: linear-gradient(120deg, rgba(255, 235, 59, 0.6) 0%, rgba(255, 235, 59, 0.1) 100%);
+            background-repeat: no-repeat;
+            background-size: 100% 0.4em;
+            background-position: 0 88%;
+        }
+
+        /* 卡片懸浮效果 */
+        .card-float {
+            background: white;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            transition: all 0.3s ease;
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+        .card-float:hover {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transform: translateY(-2px);
+        }
+
+        /* 按鈕懸浮效果 */
+        .btn-hover {
+            transition: all 0.2s ease;
+        }
+        .btn-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .btn-hover:active {
+            transform: translateY(0);
+        }
+
+        /* 標記樣式 */
+        .mark-keep {
+            background-color: #D4EDDA; /* 柔和綠 */
+            border-bottom: 2px solid #28A745;
+            padding: 0 4px;
+            border-radius: 4px;
+        }
+        .mark-delete {
+            text-decoration: line-through;
+            color: #DC3545; /* 柔和紅 */
+            background-color: #F8D7DA;
+            padding: 0 4px;
+            border-radius: 4px;
+            opacity: 0.7;
+        }
+        .text-content-area {
+            font-size: var(--text-base-size, 1.125rem);
+            line-height: 2;
+            min-height: 150px;
+        }
+
+        /* 關連詞按鈕 */
+        .conn-btn {
+            background-color: #F3F4F6;
+            color: #4B5563;
+            border: 1px solid #E5E7EB;
+        }
+        .conn-btn:hover {
+            background-color: #E5E7EB;
+            color: #1F2937;
+        }
+
+        /* 排序區塊樣式 */
+        /* 只有把手可以拖曳，卡片其他地方維持正常，才不會跟捲動打架 */
+        .drag-handle {
+            cursor: grab;
+            touch-action: none;   /* 關鍵：不讓瀏覽器把這個手勢當成捲動頁面 */
+        }
+        .drag-handle:active {
+            cursor: grabbing;
+        }
+
+        /* 頁籤樣式 */
+        .tab-btn {
+            border-bottom: 3px solid transparent;
+            color: #9CA3AF;
+        }
+        .tab-btn.active {
+            border-bottom-color: #6EE7B7; /* 馬卡龍綠 */
+            color: #047857;
+            font-weight: bold;
+        }
+
+        /* 捲軸美化 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* 統一按鈕風格 (類似產出摘要按鈕) */
+        .btn-primary-style {
+            background-color: #E0F2FE; /* 淡藍色 */
+            color: #374151; /* 深灰色 */
+            width: 100%;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: all 0.2s;
+        }
+        .btn-primary-style:hover {
+            background-color: #BAE6FD;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        /* 報告區塊內容樣式 */
+        .report-content-editable:empty:before {
+            content: attr(data-placeholder);
+            color: #a1a1aa;
+            pointer-events: none;
+            display: block; /* For Firefox */
+        }
+
+        /* 確保 span 在編輯時不會有預設的背景等干擾 */
+        .report-text span {
+            outline: none;
+        }
+
+        /* 平板橫式：畫面高度有限，壓縮標題區把空間讓給操作區
+           （用 header.header-bg 提高權重，才不會被 Tailwind 的 py-* 蓋掉） */
+        @media (max-height: 850px) {
+            header.header-bg {
+                padding-top: 1.25rem;
+                padding-bottom: 1.25rem;
+            }
+            header.header-bg h1 {
+                font-size: 1.875rem;
+                line-height: 1.4;
+                margin-bottom: 0.25rem;
+            }
+            header.header-bg h2 {
+                margin-bottom: 0.5rem;
+            }
+        }
+
+        /* 觸控裝置：放大過小的點擊目標，避免手指誤觸 */
+        @media (pointer: coarse) {
+            span.del-question-btn,
+            span.drag-handle,
+            button.move-up-btn,
+            button.move-down-btn,
+            button.del-block-btn,
+            button.delete-sort-btn {
+                min-width: 2.5rem;
+                min-height: 2.5rem;
+                padding: 0.5rem;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                /* 這幾顆都在 flex 容器裡，不加會被拉長成整列高度 */
+                align-self: flex-start;
+                flex-shrink: 0;
+            }
+            button.color-btn {
+                width: 2.5rem;
+                height: 2.5rem;
+                flex-shrink: 0;
+            }
+            button.conn-btn {
+                padding-top: 0.625rem;
+                padding-bottom: 0.625rem;
+            }
+            #btnLoadDemo, #btnAddQuestion, #btnAddParagraph,
+            #btnFontInc, #btnFontDec {
+                min-height: 2.75rem;
+            }
+            #btnFontInc, #btnFontDec {
+                min-width: 2.75rem;
+            }
+            /* 觸控沒有 hover，刪除鈕必須常駐 */
+            button.del-block-btn {
+                opacity: 1;
+            }
+        }
+
+        /* ===== 品牌色系（品學堂：深紅 × 暖米）=====
+           要微調整體色調，改這裡的變數即可 */
+        :root {
+            --brand:       #9E1B23;   /* 主色：印章深紅 */
+            --brand-dark:  #7A141A;   /* 按下 / hover 更深 */
+            --brand-soft:  #C4494F;   /* 較亮的紅，用於外框、focus */
+            --brand-tint:  #F8ECEA;   /* 極淡紅，作底色 */
+            --cream:       #FAF5EE;   /* 頁面暖米底 */
+            --cream-deep:  #EFE1D4;   /* 標題區較深的米色 */
+            --line:        #EADFD2;   /* 暖色分隔線 */
+            --gold:        #C9A227;   /* 輔色：燙金 */
+            --ink:         #403A36;   /* 暖調深灰文字 */
+        }
+
+        body {
+            background-color: var(--cream);
+            color: var(--ink);
+        }
+
+        /* 標題區：改為暖米漸層 */
+        header.header-bg {
+            background: linear-gradient(135deg, #F7EFE5 0%, #EFE1D3 55%, #E6D2C2 100%);
+        }
+        header.header-bg h2,
+        header.header-bg h2 span {
+            color: var(--brand);
+        }
+        header.header-bg h1 {
+            color: #2E2A27;
+        }
+
+        /* 螢光底線改成燙金 */
+        .text-highlight {
+            background-image: linear-gradient(120deg, rgba(201, 162, 39, 0.45) 0%, rgba(201, 162, 39, 0.12) 100%);
+        }
+
+        .card-float {
+            border-color: var(--line);
+        }
+        /* 帶上 .text-2xl 才壓得過 Tailwind 的 text-gray-700（類別權重高於元素） */
+        main h3.text-2xl {
+            color: var(--brand);
+        }
+
+        /* 題目頁籤 */
+        .tab-btn.active {
+            border-bottom-color: var(--brand);
+            color: var(--brand);
+        }
+        .tab-btn.active {
+            background-color: var(--brand-tint);
+        }
+
+        /* 主要按鈕：實心品牌紅 */
+        #btnAddQuestion,
+        #btnExtract,
+        #btnCopy {
+            background-color: var(--brand);
+            color: #FFFFFF;
+            border-color: var(--brand);
+        }
+        #btnAddQuestion:hover,
+        #btnExtract:hover,
+        #btnCopy:hover {
+            background-color: var(--brand-dark);
+        }
+
+        /* 次要按鈕：描邊品牌紅 */
+        #btnLoadDemo {
+            background-color: #FFFFFF;
+            color: var(--brand);
+            border-color: var(--brand-soft);
+        }
+        #btnLoadDemo:hover {
+            background-color: var(--brand-tint);
+        }
+
+        /* 關連詞按鈕改暖色底 */
+        .conn-btn {
+            background-color: #F6F1E9;
+            color: #5C534B;
+            border-color: var(--line);
+        }
+        .conn-btn:hover {
+            background-color: #EFE6DA;
+            color: var(--ink);
+        }
+
+        /* 輸入框 focus 改品牌紅 */
+        #inputText:focus {
+            outline: none;
+            border-color: var(--brand-soft);
+            box-shadow: 0 0 0 2px rgba(158, 27, 35, 0.25);
+        }
+
+        /* 提示框：暖米底 */
+        .brand-note {
+            background-color: #FBF3E8;
+            border-color: #E8D9C4;
+            color: #6B5F52;
+        }
+
+        /* 捲軸配合暖色 */
+        ::-webkit-scrollbar-track { background: #F0E7DC; }
+        ::-webkit-scrollbar-thumb { background: #CBB9A6; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--brand-soft); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 頂部字體控制列 -->
+    <div class="bg-white border-b border-gray-200 py-2 px-4 flex flex-wrap justify-between items-center gap-x-4 gap-y-2 text-sm text-gray-500 shadow-sm z-10 relative">
+        <div class="flex items-center gap-3">
+            <span id="saveStatus" class="text-gray-400 font-medium whitespace-nowrap">自動儲存中…</span>
+            <button id="btnClearAll" class="px-3 py-1 border border-gray-300 rounded hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition font-medium whitespace-nowrap">清除全部</button>
+        </div>
+        <div class="flex items-center">
+            <span class="mr-3 whitespace-nowrap">字體大小：</span>
+            <button id="btnFontDec" class="px-3 py-1 border border-gray-300 rounded-l hover:bg-gray-100 font-bold">-</button>
+            <button id="btnFontInc" class="px-3 py-1 border border-gray-300 border-l-0 rounded-r hover:bg-gray-100 font-bold">+</button>
+        </div>
+    </div>
+
+    <!-- Header 區塊 (馬卡龍漸層) -->
+    <header class="header-bg py-8 sm:py-10 lg:py-16 px-5 sm:px-6 shadow-md">
+        <div class="max-w-7xl mx-auto header-content">
+            <h2 class="text-emerald-600 font-bold tracking-wider mb-2 sm:mb-3 text-base sm:text-lg md:text-xl drop-shadow-sm flex flex-wrap gap-x-2 gap-y-1">
+                <span>一畫重點</span><span class="opacity-60 text-emerald-500 scale-90 mx-1">×</span>
+                <span>二要刪補</span><span class="opacity-60 text-emerald-500 scale-90 mx-1">×</span>
+                <span>三順邏輯</span><span class="opacity-60 text-emerald-500 scale-90 mx-1">×</span>
+                <span>四串成話</span>
+            </h2>
+            <h1 class="text-3xl sm:text-4xl lg:text-6xl font-black mb-2 sm:mb-4 text-gray-800 leading-snug sm:leading-relaxed">
+                從選擇題，<br>
+                <span class="text-highlight pb-1 inline-block mt-1 sm:mt-2">摘出會說話的重點</span>
+            </h1>
+        </div>
+    </header>
+
+    <!-- 主要工作區 (寬度加大) -->
+    <main class="flex-grow max-w-[97%] xl:max-w-7xl mx-auto w-full p-3 sm:p-4 lg:p-8 grid grid-cols-1 xl:grid-cols-2 gap-5 xl:gap-8 -mt-6 relative z-10">
+
+        <!-- 左欄：題組管理與標記區 -->
+        <div class="flex flex-col gap-6">
+            <div class="card-float p-4 md:p-5 lg:p-6 h-full flex flex-col">
+                <div class="flex flex-wrap justify-between items-end gap-3 border-b border-gray-200 pb-3 mb-5">
+                    <h3 class="text-2xl font-bold text-gray-700 relative inline-block"><span class="text-highlight pb-1">一、輸入與標記</span></h3>
+                    <div class="flex items-center gap-2">
+                        <button id="btnLoadDemo" class="text-base bg-amber-50 text-amber-700 border border-amber-200 px-4 py-1.5 rounded-full hover:bg-amber-100 transition font-bold flex items-center shadow-sm" title="載入馬偕博士主題的兩題示範">
+                            <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                            載入 2 題示範
+                        </button>
+                        <button id="btnAddQuestion" class="text-base bg-emerald-100 text-emerald-700 px-4 py-1.5 rounded-full hover:bg-emerald-200 transition font-bold flex items-center shadow-sm">
+                            <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                            新增題目
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 題目標籤頁 -->
+                <div id="tabsContainer" class="flex flex-wrap gap-2 mb-5 pb-1">
+                    <!-- Tabs will be generated here -->
+                </div>
+
+                <!-- 編輯區 -->
+                <div class="flex-grow flex flex-col">
+                    <div class="mb-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <label class="text-base font-bold text-gray-600">請貼上題幹與正確答案：</label>
+                            <button id="btnClearQuestion" class="text-sm px-3 py-1.5 border border-gray-300 rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition font-medium whitespace-nowrap flex items-center gap-1" title="清空這一題的題目與標記">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                清除本題內容
+                            </button>
+                        </div>
+                        <textarea id="inputText" class="w-full p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none resize-y h-32 text-content-area bg-gray-50 transition" placeholder="請在此貼上題目的原文與正確選項..."></textarea>
+                    </div>
+
+                    <div class="mb-5">
+                        <p class="block text-base font-bold text-gray-600 mb-3">標記工具：<span class="text-sm font-normal text-gray-500 ml-2">(選取下方文字後點擊)</span></p>
+                        <div class="flex flex-wrap gap-3">
+                            <button id="btnKeep" class="btn-hover bg-green-100 hover:bg-green-200 text-green-800 px-5 py-2.5 rounded-lg font-bold border border-green-200 flex items-center shadow-sm text-base">
+                                <span class="w-3.5 h-3.5 rounded-full bg-green-500 mr-2"></span> 核心句 (保留)
+                            </button>
+                            <button id="btnDelete" class="btn-hover bg-red-100 hover:bg-red-200 text-red-800 px-5 py-2.5 rounded-lg font-bold border border-red-200 flex items-center shadow-sm text-base">
+                                <span class="w-3.5 h-3.5 rounded-full bg-red-500 mr-2"></span> 冗餘句 (刪除)
+                            </button>
+                            <button id="btnEraser" class="btn-hover bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2.5 rounded-lg font-bold border border-gray-200 flex items-center shadow-sm text-base">
+                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg> 擦拭標記
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex-grow border-2 border-dashed border-gray-300 rounded-xl p-4 bg-white relative min-h-[200px]">
+                        <style>
+                            /* 保留題幹與答案之間的換行，否則多行題目會被擠成一整段 */
+                            #editableArea {
+                                white-space: pre-wrap;
+                            }
+                            /* 利用 CSS 偽元素，當 contenteditable 裡面沒有內容時顯示 placeholder */
+                            #editableArea:empty:before {
+                                content: attr(placeholder);
+                                color: #9CA3AF; /* gray-400 */
+                                white-space: pre-wrap; /* 允許換行 */
+                                pointer-events: none;
+                                display: block;
+                                text-align: left; /* 靠左對齊 */
+                                padding-top: 0.5rem; /* 取消原本大量的 top padding，改為適當的間距 */
+                                padding-left: 0.5rem; /* 增加一點左側間距 */
+                                line-height: 1.8;
+                                font-weight: 500;
+                            }
+                        </style>
+                        <div id="editableArea" contenteditable="true" class="w-full h-full outline-none text-content-area" placeholder="刪贅字，句子變乾淨&#10;補語意，句子才完整&#10;加關連，把句子黏起來"></div>
+                    </div>
+
+                    <button id="btnExtract" class="mt-5 btn-primary-style bg-amber-100 text-amber-800 hover:bg-amber-200 text-lg py-3">
+                        <svg class="w-6 h-6 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        產出 / 更新此題摘要
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右欄：結果與排序 -->
+        <div class="flex flex-col gap-6">
+
+            <!-- 區塊2：排序 -->
+            <div class="card-float p-4 md:p-5 lg:p-6">
+                <div class="border-b border-gray-200 pb-3 mb-4">
+                    <h3 class="text-2xl font-bold text-gray-700 relative inline-block"><span class="text-highlight pb-1">二、摘要清單與邏輯排序</span></h3>
+                </div>
+                <p class="brand-note text-base mb-4 p-2.5 rounded-lg border inline-block font-medium">按住左側 ☰ 上下拖曳，可調整報告順序</p>
+
+                <div id="summaryList" class="space-y-3 min-h-[150px] bg-gray-50 p-4 rounded-xl border border-gray-200 text-content-area">
+                    <!-- 產出的摘要會出現在這裡 -->
+                    <div class="text-gray-400 text-center py-10 font-medium tracking-widest text-sm">尚未產出任何摘要</div>
+                </div>
+            </div>
+
+            <!-- 區塊3：報告編輯 -->
+            <div class="card-float p-4 md:p-5 lg:p-6 flex flex-col flex-grow">
+                <div class="flex justify-between items-end border-b border-gray-200 pb-3 mb-5">
+                    <h3 class="text-2xl font-bold text-gray-700 relative inline-block"><span class="text-highlight pb-1">三、刪補與編輯</span></h3>
+                </div>
+
+                <p class="brand-note text-base mb-5 p-2.5 rounded-lg border font-medium">每段右上角的
+                    <svg class="w-4 h-4 inline-block align-text-bottom mx-0.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 15l7-7 7 7"></path></svg>
+                    <svg class="w-4 h-4 inline-block align-text-bottom mx-0.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
+                    可上下移動段落順序，
+                    <svg class="w-4 h-4 inline-block align-text-bottom mx-0.5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    可刪除該段落。段落文字可直接點進去修改。</p>
+
+                <div class="mb-5 bg-gray-50 p-4 rounded-lg border border-gray-200 shadow-sm">
+                    <p class="text-base font-bold text-gray-700 mb-1">插入關連詞</p>
+                    <p class="text-sm text-gray-500 mb-3">先點一下要插入的段落決定位置，再選分類挑詞。</p>
+                    <div id="connCategories" class="grid grid-cols-5 gap-2"></div>
+                    <div id="connPanel" class="hidden mt-3 bg-white border border-gray-200 rounded-lg p-3"></div>
+                </div>
+
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3 bg-white p-2 border-b border-gray-100">
+                    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <span class="text-base font-bold text-gray-700">新增文字顏色：</span>
+                        <button class="w-7 h-7 rounded-full bg-[#1F2937] border-2 border-transparent focus:border-gray-400 color-btn shadow-sm transition hover:scale-110" data-color="#1F2937" title="預設深灰"></button>
+                        <button class="w-7 h-7 rounded-full bg-red-500 border-2 border-transparent focus:border-gray-400 color-btn shadow-sm transition hover:scale-110" data-color="#EF4444" title="紅色"></button>
+                        <button class="w-7 h-7 rounded-full bg-blue-500 border-2 border-transparent focus:border-gray-400 color-btn shadow-sm transition hover:scale-110" data-color="#3B82F6" title="藍色"></button>
+                        <button class="w-7 h-7 rounded-full bg-orange-500 border-2 border-transparent focus:border-gray-400 color-btn shadow-sm transition hover:scale-110" data-color="#F97316" title="橘色"></button>
+                        <button class="w-7 h-7 rounded-full bg-purple-500 border-2 border-transparent focus:border-gray-400 color-btn shadow-sm transition hover:scale-110" data-color="#A855F7" title="紫色"></button>
+                        <button class="w-7 h-7 rounded-full bg-yellow-500 border-2 border-transparent focus:border-gray-400 color-btn shadow-sm transition hover:scale-110" data-color="#EAB308" title="黃色"></button>
+                    </div>
+                    <button id="btnAddParagraph" class="text-sm bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg transition font-bold shadow-sm">
+                        + 新增空白段落
+                    </button>
+                </div>
+
+                <!-- 報告編輯區 (獨立區塊列表) -->
+                <div id="finalReportContainer" class="flex-grow space-y-3 bg-white p-2 rounded-xl text-content-area overflow-y-auto">
+                    <!-- 動態生成報告段落區塊 -->
+                    <div class="text-gray-400 text-center py-10 font-medium tracking-widest text-sm border-2 border-dashed border-gray-200 rounded-xl h-full flex items-center justify-center">
+                        請先產出並排序摘要
+                    </div>
+                </div>
+            </div>
+
+            <!-- 區塊4：最終成果展示 -->
+            <div class="card-float p-4 md:p-5 lg:p-6" style="background-color:#FBF6EF">
+                 <div class="border-b border-gray-200 pb-3 mb-5">
+                    <h3 class="text-2xl font-bold text-gray-700 relative inline-block"><span class="text-highlight pb-1">四、成果預覽</span></h3>
+                </div>
+                <div id="finalPreviewArea" class="bg-white p-6 rounded-xl shadow-inner min-h-[150px] text-content-area mb-5 border border-gray-200">
+                    <div class="text-gray-400 text-sm text-center py-10 font-medium tracking-widest flex items-center justify-center h-full">同步預覽將顯示於此</div>
+                </div>
+
+                <button id="btnCopy" class="btn-primary-style w-full text-lg py-3">
+                    <svg class="w-6 h-6 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                    複製完整報告
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- 狀態管理 ---
+            let questionsData = [];
+            let currentQIndex = 0;
+            // 題號獨立計數，避免刪除題目後產生重複 id（重複 id 會讓摘要對應到錯的題目）
+            let nextQId = 1;
+            // 右側排序清單的資料 [ { id: 'Q1', text: '...', sourceId: 1 }, ... ]
+            let sortedSummaries = [];
+            // 第三區：報告段落資料 [ { id: '...', content: '...' } ]
+            let reportBlocksData = [];
+
+            // 中文數字轉換輔助
+            const chineseNumbers = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五'];
+            function getChinesePartName(index) {
+                if (index >= 0 && index < chineseNumbers.length) {
+                    return `第${chineseNumbers[index]}部分`;
+                }
+                return `第${index + 1}部分`;
+            }
+
+            // --- 節點參考 ---
+            const tabsContainer = document.getElementById('tabsContainer');
+            const inputText = document.getElementById('inputText');
+            const editableArea = document.getElementById('editableArea');
+            const summaryList = document.getElementById('summaryList');
+            const finalReportContainer = document.getElementById('finalReportContainer');
+            const finalPreviewArea = document.getElementById('finalPreviewArea');
+
+            // Buttons
+            const btnKeep = document.getElementById('btnKeep');
+            const btnDelete = document.getElementById('btnDelete');
+            const btnEraser = document.getElementById('btnEraser');
+            const btnExtract = document.getElementById('btnExtract');
+            const btnAddQuestion = document.getElementById('btnAddQuestion');
+            const btnCopy = document.getElementById('btnCopy');
+            const btnAddParagraph = document.getElementById('btnAddParagraph');
+            const btnFontInc = document.getElementById('btnFontInc');
+            const btnFontDec = document.getElementById('btnFontDec');
+            const saveStatus = document.getElementById('saveStatus');
+            const btnClearAll = document.getElementById('btnClearAll');
+
+            // --- 自動存檔（存在瀏覽器本機，關掉重開仍在）---
+            const STORAGE_KEY = 'summary-coach-state-v1';
+            let saveTimer = null;
+
+            // 把編輯區當下的內容寫回資料模型
+            // （直接在標記區打字不會經過其他流程，不同步就會存到舊的）
+            function syncCurrentEditor() {
+                const q = questionsData[currentQIndex];
+                if (!q) return;
+                q.rawInput = inputText.value;
+                q.markedHtml = editableArea.innerHTML;
+            }
+
+            function setSaveStatus(text, tone) {
+                saveStatus.textContent = text;
+                saveStatus.className = 'font-medium whitespace-nowrap ' +
+                    (tone === 'ok' ? 'text-emerald-600' : tone === 'warn' ? 'text-amber-600' : 'text-gray-400');
+            }
+
+            function saveState() {
+                syncCurrentEditor();
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                        version: 1,
+                        savedAt: Date.now(),
+                        questionsData,
+                        sortedSummaries,
+                        reportBlocksData,
+                        currentQIndex,
+                        nextQId
+                    }));
+                    const t = new Date();
+                    setSaveStatus(`已自動儲存 ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`, 'ok');
+                } catch (e) {
+                    // 無痕模式或儲存空間已滿
+                    setSaveStatus('⚠ 無法自動儲存，請自行複製保存', 'warn');
+                }
+            }
+
+            // 打字時不必每個字都寫入，延遲合併成一次
+            function scheduleSave() {
+                clearTimeout(saveTimer);
+                saveTimer = setTimeout(saveState, 500);
+            }
+
+            function loadState() {
+                let data;
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return false;
+                    data = JSON.parse(raw);
+                } catch (e) {
+                    return false;
+                }
+                if (!data || !Array.isArray(data.questionsData) || data.questionsData.length === 0) return false;
+
+                questionsData = data.questionsData;
+                sortedSummaries = Array.isArray(data.sortedSummaries) ? data.sortedSummaries : [];
+                reportBlocksData = Array.isArray(data.reportBlocksData) ? data.reportBlocksData : [];
+                currentQIndex = Math.min(Math.max(data.currentQIndex || 0, 0), questionsData.length - 1);
+                nextQId = data.nextQId || Math.max(...questionsData.map(q => q.id || 0)) + 1;
+
+                inputText.value = questionsData[currentQIndex].rawInput || '';
+                editableArea.innerHTML = questionsData[currentQIndex].markedHtml || '';
+
+                renderTabs();
+                renderSortedList();
+                renderReportBlocks();
+                return true;
+            }
+
+            // 關閉分頁、或平板切到別的 App 時先存一次，被系統回收才不會掉資料
+            window.addEventListener('beforeunload', saveState);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'hidden') saveState();
+            });
+
+            btnClearAll.addEventListener('click', () => {
+                if (!confirm('確定要清除全部題目、摘要與報告內容嗎？\n\n此動作無法復原。')) return;
+                questionsData = [];
+                sortedSummaries = [];
+                reportBlocksData = [];
+                nextQId = 1;
+                currentQIndex = 0;
+                inputText.value = '';
+                editableArea.innerHTML = '';
+                createNewQuestion();
+                renderSortedList();
+                renderReportBlocks();
+                saveState();
+            });
+
+            // --- 字體縮放功能 ---
+            let currentFontSize = 1.125; // 1.125rem (text-lg)
+
+            function updateFontSize() {
+                document.documentElement.style.setProperty('--text-base-size', `${currentFontSize}rem`);
+            }
+
+            btnFontInc.addEventListener('click', () => {
+                if(currentFontSize < 1.75) { currentFontSize += 0.125; updateFontSize(); }
+            });
+            btnFontDec.addEventListener('click', () => {
+                if(currentFontSize > 0.875) { currentFontSize -= 0.125; updateFontSize(); }
+            });
+
+            // --- 初始化 SortableJS ---
+            let sortableSummary;
+            function initSortable() {
+                if(sortableSummary) sortableSummary.destroy();
+                sortableSummary = new Sortable(summaryList, {
+                    animation: 150,
+                    ghostClass: 'bg-amber-100',
+                    // 只從把手起拖，卡片其他區域仍可正常捲動頁面（平板必要）
+                    handle: '.drag-handle',
+                    // 用 fallback 模式，避開部分行動瀏覽器對原生拖放支援不佳的問題
+                    forceFallback: true,
+                    fallbackTolerance: 3,
+                    touchStartThreshold: 3,
+                    onEnd: function (evt) {
+                        // 更新 sortedSummaries 陣列的順序
+                        const itemEl = evt.item;
+                        const newIndex = evt.newIndex;
+                        const oldIndex = evt.oldIndex;
+                        const movedItem = sortedSummaries.splice(oldIndex, 1)[0];
+                        sortedSummaries.splice(newIndex, 0, movedItem);
+
+                        // 當排序改變時，自動更新第三區和第四區
+                        syncSummariesToReportBlocks();
+                        renderReportBlocks();
+                    },
+                });
+            }
+
+            // --- 題組管理 ---
+            function createNewQuestion() {
+                const newQ = {
+                    id: nextQId++,
+                    rawInput: '',
+                    markedHtml: ''
+                };
+                questionsData.push(newQ);
+                switchQuestion(questionsData.length - 1);
+                renderTabs();
+            }
+
+            function deleteQuestion(index) {
+                const q = questionsData[index];
+
+                // 判斷此題是否有內容或已產出摘要，決定提示的嚴重程度
+                const raw = (index === currentQIndex) ? inputText.value : q.rawInput;
+                const hasSummary = sortedSummaries.some(s => s.sourceId === q.id);
+                const hasContent = (raw && raw.trim()) || hasSummary;
+
+                let msg = `確定要刪除「第 ${index + 1} 題」嗎？`;
+                if (hasContent) {
+                    msg += '\n\n此題的內容';
+                    if (hasSummary) msg += '與已產出的摘要段落';
+                    msg += '都會一併移除，且無法復原。';
+                }
+                if (!confirm(msg)) return;
+
+                // 一併移除此題產出的摘要與報告段落
+                sortedSummaries = sortedSummaries.filter(s => s.sourceId !== q.id);
+                reportBlocksData = reportBlocksData.filter(b => b.sourceId !== q.id);
+
+                questionsData.splice(index, 1);
+
+                // 至少保留一題空白題目，避免整個編輯區沒有東西可載入
+                if (questionsData.length === 0) {
+                    questionsData.push({ id: nextQId++, rawInput: '', markedHtml: '' });
+                }
+
+                // 調整目前所在的題目
+                if (currentQIndex > index) {
+                    currentQIndex--;
+                } else if (currentQIndex === index) {
+                    currentQIndex = Math.min(index, questionsData.length - 1);
+                }
+
+                // 直接載入，不走 switchQuestion，避免把編輯區內容存回已被刪除的位置
+                inputText.value = questionsData[currentQIndex].rawInput;
+                editableArea.innerHTML = questionsData[currentQIndex].markedHtml;
+
+                renderTabs();
+                renderSortedList();
+                renderReportBlocks();
+            }
+
+            // 清空「這一題」的內容，題目本身保留，不影響其他題
+            function clearCurrentQuestion() {
+                const q = questionsData[currentQIndex];
+                const hasText = inputText.value.trim() || editableArea.textContent.trim();
+                const hasSummary = sortedSummaries.some(s => s.sourceId === q.id);
+
+                if (!hasText && !hasSummary) {
+                    alert('這一題目前就是空白的。');
+                    return;
+                }
+
+                let msg = `確定要清除「第 ${currentQIndex + 1} 題」的內容嗎？`;
+                if (hasSummary) msg += '\n\n這一題已產出的摘要與報告段落也會一併移除。';
+                if (!confirm(msg)) return;
+
+                inputText.value = '';
+                editableArea.innerHTML = '';
+                q.rawInput = '';
+                q.markedHtml = '';
+                lastMarkRange = null;
+
+                if (hasSummary) {
+                    sortedSummaries = sortedSummaries.filter(s => s.sourceId !== q.id);
+                    reportBlocksData = reportBlocksData.filter(b => b.sourceId !== q.id);
+                    renderSortedList();
+                    renderReportBlocks();
+                }
+                scheduleSave();
+                inputText.focus();
+            }
+
+            document.getElementById('btnClearQuestion').addEventListener('click', clearCurrentQuestion);
+
+            function renderTabs() {
+                tabsContainer.innerHTML = '';
+                questionsData.forEach((q, index) => {
+                    const tab = document.createElement('div');
+                    tab.className = `tab-btn px-4 py-2.5 text-base font-bold whitespace-nowrap transition-colors rounded-t-lg cursor-pointer flex items-center gap-2 ${index === currentQIndex ? 'active bg-emerald-50' : 'bg-transparent hover:bg-gray-50'}`;
+                    tab.addEventListener('click', () => switchQuestion(index));
+
+                    // 顯示用的題號一律依目前位置重編，刪除後才不會出現「第1題、第3題」這種跳號
+                    // （內部 q.id 維持不變，摘要靠它對應，不能跟著改）
+                    const displayNo = index + 1;
+
+                    const label = document.createElement('span');
+                    label.textContent = `第 ${displayNo} 題`;
+                    tab.appendChild(label);
+
+                    // 只剩一題時不顯示刪除鈕
+                    if (questionsData.length > 1) {
+                        const del = document.createElement('span');
+                        del.className = 'del-question-btn text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-full p-0.5 leading-none transition-colors';
+                        del.title = `刪除第 ${displayNo} 題`;
+                        del.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"></path></svg>';
+                        del.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            deleteQuestion(index);
+                        });
+                        tab.appendChild(del);
+                    }
+
+                    tabsContainer.appendChild(tab);
+                });
+
+                // 新增／刪除／切換題目都會重繪頁籤，順道存檔
+                scheduleSave();
+            }
+
+            function switchQuestion(index) {
+                // 儲存當前狀態
+                if (questionsData[currentQIndex]) {
+                    questionsData[currentQIndex].rawInput = inputText.value;
+                    questionsData[currentQIndex].markedHtml = editableArea.innerHTML;
+                }
+                // 載入新狀態
+                currentQIndex = index;
+                inputText.value = questionsData[currentQIndex].rawInput;
+                editableArea.innerHTML = questionsData[currentQIndex].markedHtml;
+                renderTabs();
+            }
+
+            btnAddQuestion.addEventListener('click', createNewQuestion);
+
+            // --- 示範題目（馬偕博士）---
+            // 固定兩題，載入後即為第 1、2 題，方便老師帶著學生走過完整流程
+            const demoQuestions = [
+                `當臺灣當時傳染病流行、醫療條件落後時，馬偕博士做了下列哪一件事來幫助居民？
+答：陪著居民一起清水溝、除草，並發放藥品`,
+
+                `各地的人們為什麼會「紛紛翻山越嶺，趕來求助」？
+答：因為聽說這裡有治病的良方`
+            ];
+
+            function escapeHtml(str) {
+                return str.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+            }
+
+            function loadDemoQuestions() {
+                const hasWork = questionsData.some(q => (q.rawInput || '').trim())
+                    || inputText.value.trim()
+                    || sortedSummaries.length > 0;
+                if (hasWork && !confirm('載入示範題目會清除目前所有題目與摘要，確定要繼續嗎？')) return;
+
+                questionsData = [];
+                sortedSummaries = [];
+                reportBlocksData = [];
+                nextQId = 1;
+                currentQIndex = 0;
+
+                demoQuestions.forEach(text => {
+                    questionsData.push({
+                        id: nextQId++,
+                        rawInput: text,
+                        markedHtml: escapeHtml(text)
+                    });
+                });
+
+                // 直接載入第一題，不走 switchQuestion（避免把舊內容存回已清空的資料）
+                inputText.value = questionsData[0].rawInput;
+                editableArea.innerHTML = questionsData[0].markedHtml;
+
+                renderTabs();
+                renderSortedList();
+                renderReportBlocks();
+            }
+
+            document.getElementById('btnLoadDemo').addEventListener('click', loadDemoQuestions);
+
+            // 輸入同步到編輯區
+            inputText.addEventListener('input', function() {
+                editableArea.textContent = this.value;
+                questionsData[currentQIndex].rawInput = this.value;
+                scheduleSave();
+            });
+
+            // 直接在標記區打字修改也要存
+            editableArea.addEventListener('input', scheduleSave);
+
+            // --- 標記功能 ---
+            // 走訪標記區，記錄每個字元目前屬於哪一種標記，
+            // 同時換算出選取範圍在「第幾個字」到「第幾個字」。
+            // 用字元位置處理，才不會受 span 的巢狀結構影響。
+            function buildCharMap(range) {
+                const chars = [];
+                let selStart = null, selEnd = null;
+
+                (function walk(node, mark) {
+                    const kids = node.childNodes;
+                    for (let i = 0; i <= kids.length; i++) {
+                        // 邊界可能落在「第 i 個子節點之前」
+                        if (range.startContainer === node && range.startOffset === i) selStart = chars.length;
+                        if (range.endContainer === node && range.endOffset === i) selEnd = chars.length;
+                        if (i === kids.length) break;
+
+                        const child = kids[i];
+                        if (child.nodeType === Node.TEXT_NODE) {
+                            // 邊界也可能落在文字節點中間
+                            if (range.startContainer === child) selStart = chars.length + range.startOffset;
+                            if (range.endContainer === child) selEnd = chars.length + range.endOffset;
+                            for (const ch of child.textContent) chars.push({ ch, mark });
+                        } else if (child.nodeName === 'BR') {
+                            chars.push({ ch: '\n', mark });
+                        } else if (child.nodeType === Node.ELEMENT_NODE) {
+                            let inner = mark;
+                            if (child.classList.contains('mark-keep')) inner = 'mark-keep';
+                            else if (child.classList.contains('mark-delete')) inner = 'mark-delete';
+                            walk(child, inner);
+                        }
+                    }
+                })(editableArea, null);
+
+                return { chars, selStart, selEnd };
+            }
+
+            // 依字元的標記狀態重新組回 HTML，連續同狀態的字會合併成一個 span
+            function renderCharMap(chars) {
+                let html = '', current, buffer = '';
+                const flush = () => {
+                    if (!buffer) return;
+                    const escaped = escapeHtml(buffer);
+                    html += current ? `<span class="${current}">${escaped}</span>` : escaped;
+                    buffer = '';
+                };
+                chars.forEach((c, i) => {
+                    if (i === 0 || c.mark !== current) { flush(); current = c.mark; }
+                    buffer += c.ch;
+                });
+                flush();
+                return html;
+            }
+
+            // 記住標記區最近一次的有效選取範圍。
+            // 平板上手指點按鈕的瞬間，系統常會先清掉選取，導致標記按鈕沒有反應，
+            // 所以要先把範圍存下來，按鈕按下去時才有東西可用。
+            let lastMarkRange = null;
+            document.addEventListener('selectionchange', () => {
+                const sel = window.getSelection();
+                if (!sel.rangeCount) return;
+                const r = sel.getRangeAt(0);
+                if (!r.collapsed && editableArea.contains(r.commonAncestorContainer)) {
+                    lastMarkRange = r.cloneRange();
+                }
+            });
+
+            function applyStyle(styleName, className) {
+                const selection = window.getSelection();
+                let range = null;
+
+                // 優先用目前的選取範圍，只認落在標記區內的，避免誤動到右側報告區。
+                // 標記必須有選取範圍；擦拭則允許游標停在標記上（collapsed）。
+                if (selection.rangeCount) {
+                    const r = selection.getRangeAt(0);
+                    if (editableArea.contains(r.commonAncestorContainer) && (!r.collapsed || styleName === 'remove')) {
+                        range = r;
+                    }
+                }
+
+                // 目前沒有可用範圍時，才退回剛才存下來的那一個
+                // （節點若已被重建就不在標記區內，contains 會擋掉，不會用到失效的範圍）
+                if (!range && lastMarkRange && editableArea.contains(lastMarkRange.commonAncestorContainer)) {
+                    range = lastMarkRange;
+                }
+
+                if (!range) {
+                    alert(styleName === 'remove' ? '請先在下方標記區選取要擦拭的文字。' : '請先在下方標記區選取要標記的文字。');
+                    return;
+                }
+
+                if (styleName === 'remove') {
+                    const { chars, selStart, selEnd } = buildCharMap(range);
+                    let from = selStart, to = selEnd;
+
+                    if (from === null || to === null) return;
+                    if (from > to) { const t = from; from = to; to = t; }
+
+                    // 沒有選取範圍時，若游標正好停在某個標記裡，就擦掉整個標記
+                    if (from === to) {
+                        let node = range.startContainer;
+                        if (node.nodeType !== Node.ELEMENT_NODE) node = node.parentNode;
+                        const mark = node.closest && node.closest('.mark-keep, .mark-delete');
+                        if (!mark) {
+                            alert('請先選取要擦拭的文字，或把游標點在已標記的文字上。');
+                            return;
+                        }
+                        // 找出這個標記涵蓋的字元範圍
+                        const markRange = document.createRange();
+                        markRange.selectNodeContents(mark);
+                        const info = buildCharMap(markRange);
+                        if (info.selStart === null || info.selEnd === null) return;
+                        from = info.selStart;
+                        to = info.selEnd;
+                    }
+
+                    for (let i = from; i < to; i++) chars[i].mark = null;
+                    editableArea.innerHTML = renderCharMap(chars);
+                } else {
+                    if (range.collapsed) {
+                        alert('請先選取要標記的文字。');
+                        return;
+                    }
+                    const span = document.createElement('span');
+                    span.className = className;
+                    span.appendChild(range.extractContents());
+                    range.insertNode(span);
+                }
+
+                // 清除選取，暫存的範圍也一併作廢，避免下次誤用
+                selection.removeAllRanges();
+                lastMarkRange = null;
+                questionsData[currentQIndex].markedHtml = editableArea.innerHTML;
+                scheduleSave();
+            }
+
+            btnKeep.addEventListener('click', () => applyStyle('keep', 'mark-keep'));
+            btnDelete.addEventListener('click', () => applyStyle('delete', 'mark-delete'));
+            btnEraser.addEventListener('click', () => applyStyle('remove', ''));
+
+            // 按下按鈕時不要奪走焦點，桌機上才不會一按就把選取清掉
+            [btnKeep, btnDelete, btnEraser].forEach(b => {
+                b.addEventListener('mousedown', e => e.preventDefault());
+            });
+
+            // 確保從可編輯區域貼上純文字
+            editableArea.addEventListener('paste', function(e) {
+                e.preventDefault();
+                const text = (e.originalEvent || e).clipboardData.getData('text/plain');
+                document.execCommand('insertText', false, text);
+            });
+
+            // --- 產出與更新摘要 (核心邏輯) ---
+            const colors = ['bg-pink-200', 'bg-blue-200', 'bg-emerald-200', 'bg-amber-200', 'bg-purple-200'];
+
+            btnExtract.addEventListener('click', () => {
+                const clone = editableArea.cloneNode(true);
+                // 移除標記刪除的元素
+                const deletedElements = clone.querySelectorAll('.mark-delete');
+                deletedElements.forEach(el => el.remove());
+
+                // 收集標記保留的文字 (如果沒有標記保留，則視為不提取)
+                let extractedText = '';
+                const keptElements = clone.querySelectorAll('.mark-keep');
+
+                if(keptElements.length > 0) {
+                    keptElements.forEach(el => {
+                        extractedText += el.textContent + ' ';
+                    });
+                } else {
+                    // 如果都沒標，就抓取全部不是 delete 的文字 (但實務上建議學生要標記)
+                    extractedText = clone.textContent;
+                }
+
+                extractedText = extractedText.trim();
+
+                if (!extractedText) {
+                    alert('沒有可產出的內容，請檢查是否有保留的核心句。');
+                    return;
+                }
+
+                // 檢查是否已存在該題摘要
+                const qId = questionsData[currentQIndex].id;
+                const existingIndex = sortedSummaries.findIndex(s => s.sourceId === qId);
+
+                if (existingIndex !== -1) {
+                    // 更新已存在的項目
+                    sortedSummaries[existingIndex].text = extractedText;
+                } else {
+                    // 新增項目 (預設加在最後)
+                    sortedSummaries.push({
+                        id: `Q${qId}`,
+                        text: extractedText,
+                        sourceId: qId,
+                        colorClass: colors[(qId - 1) % colors.length]
+                    });
+                }
+
+                renderSortedList();
+                syncSummariesToReportBlocks();
+                renderReportBlocks();
+            });
+
+            // --- 渲染區塊2：排序清單 ---
+            function renderSortedList() {
+                if (sortedSummaries.length === 0) {
+                    summaryList.innerHTML = '<div class="text-gray-400 text-center py-10 font-medium tracking-widest text-sm">尚未產出任何摘要</div>';
+                    return;
+                }
+
+                summaryList.innerHTML = '';
+                sortedSummaries.forEach((item, index) => {
+                    // 標籤跟著題目目前的位置走，與左側頁籤的題號一致
+                    const qPos = questionsData.findIndex(q => q.id === item.sourceId);
+                    const badge = qPos === -1 ? item.id : `Q${qPos + 1}`;
+
+                    const div = document.createElement('div');
+                    div.className = "sortable-item bg-white p-3 rounded-lg shadow-sm border border-gray-200 flex items-start gap-3 relative group";
+                    div.innerHTML = `
+                        <span class="drag-handle text-gray-400 hover:text-gray-600 shrink-0 flex items-center justify-center" title="按住這裡上下拖曳，可調整順序">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h16M4 12h16M4 17h16"></path></svg>
+                        </span>
+                        <span class="${item.colorClass} text-gray-700 text-xs font-bold px-2 py-1 rounded shadow-sm mt-0.5 whitespace-nowrap">${badge}</span>
+                        <div class="flex-grow text-gray-700 pt-0.5">${item.text}</div>
+                        <button class="delete-sort-btn text-gray-400 hover:text-red-500 transition-colors p-1 rounded" data-index="${index}" title="從排序中刪除">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    `;
+                    summaryList.appendChild(div);
+                });
+
+                // 綁定排序清單的刪除按鈕
+                document.querySelectorAll('.delete-sort-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const idx = e.currentTarget.dataset.index;
+                        sortedSummaries.splice(idx, 1);
+                        renderSortedList();
+                        syncSummariesToReportBlocks();
+                        renderReportBlocks();
+                    });
+                });
+
+                initSortable();
+            }
+
+            // --- 同步邏輯 (區塊2 -> 區塊3) ---
+            // 當排序改變時，覆蓋/更新 第三區塊的內容
+            function syncSummariesToReportBlocks() {
+                // 如果 reportBlocksData 是空的，或者使用者要求完全重置，可以直接 mapping。
+                // 為了保留使用者在第三區自己增加的「空白段落」，我們嘗試做 merge。
+                // 簡單做法：如果來自摘要的數量變了，就重組。
+
+                // 這裡採用最單純直觀的方式：每次排序更動/產出，
+                // 將 sortedSummaries 對應轉換為 reportBlocks，
+                // 附加的空白段落若沒有內容會被洗掉，有內容可以考慮保留。
+                // 但為了邏輯清晰，我們強制讓 第三區 (Report Blocks) 總是反映第二區的順序，
+                // 並允許在第三區中穿插新段落。
+
+                // 新的狀態陣列
+                let newBlocks = [];
+
+                sortedSummaries.forEach(summary => {
+                    // 尋找舊的 block 中是否已經有這個 summary (利用 sourceId 作為 key)
+                    const existingBlock = reportBlocksData.find(b => b.sourceId === summary.sourceId);
+                    if(existingBlock) {
+                        // 更新內容
+                        existingBlock.content = summary.text;
+                        existingBlock.colorClass = summary.colorClass;
+                        existingBlock.label = summary.id;
+                        newBlocks.push(existingBlock);
+                    } else {
+                        // 新增
+                        newBlocks.push({
+                            id: `block_${Date.now()}_${Math.random()}`,
+                            sourceId: summary.sourceId,
+                            content: summary.text,
+                            colorClass: summary.colorClass,
+                            label: summary.id
+                        });
+                    }
+                });
+
+                // 把舊的自訂空白段落 (沒有 sourceId 的) 塞到最後面
+                // 實際應用中，如果要在特定位置插入，這需要更複雜的狀態對應，
+                // 這裡我們先允許自訂段落存在，且由使用者自行上移
+                const customBlocks = reportBlocksData.filter(b => !b.sourceId);
+                newBlocks = [...newBlocks, ...customBlocks];
+
+                reportBlocksData = newBlocks;
+            }
+
+            // --- 區塊3：報告編輯區塊渲染 ---
+            function renderReportBlocks() {
+                finalReportContainer.innerHTML = '';
+                if(reportBlocksData.length === 0) {
+                    finalReportContainer.innerHTML = '<div class="text-gray-400 text-center py-10 font-medium tracking-widest text-sm border-2 border-dashed border-gray-200 rounded-xl h-full flex items-center justify-center">請先產出並排序摘要</div>';
+                    updatePreview();
+                    return;
+                }
+
+                reportBlocksData.forEach((block, index) => {
+                    const blockDiv = document.createElement('div');
+                    blockDiv.className = "report-block bg-white border border-gray-200 rounded-xl p-3 shadow-sm relative group";
+                    blockDiv.dataset.id = block.id;
+
+                    const partName = getChinesePartName(index);
+
+                    // 標題列：左側為段落標籤，右側為上移/下移/刪除
+                    const headerHtml = `
+                        <div class="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-gray-100">
+                            <span class="${block.colorClass || 'bg-gray-200'} text-gray-700 text-xs font-bold px-2.5 py-1 rounded shadow-sm whitespace-nowrap">${partName}</span>
+                            <div class="flex items-center gap-0.5 shrink-0">
+                                <button class="move-up-btn text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors p-1 rounded ${index === 0 ? 'invisible' : ''}" title="向上移動">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 15l7-7 7 7"></path></svg>
+                                </button>
+                                <button class="move-down-btn text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors p-1 rounded ${index === reportBlocksData.length - 1 ? 'invisible' : ''}" title="向下移動">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
+                                </button>
+                                <button class="del-block-btn text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors p-1 rounded ml-1" title="刪除此段落">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+
+                    // 編輯區塊（整行寬度）
+                    const contentHtml = `
+                        <div class="report-text report-content-editable outline-none text-gray-800 min-h-[30px]" contenteditable="true" data-placeholder="請輸入內容...">${block.content}</div>
+                    `;
+
+                    blockDiv.innerHTML = headerHtml + contentHtml;
+
+                    // 綁定事件
+                    const textEl = blockDiv.querySelector('.report-text');
+
+                    // 即時同步至第四區預覽
+                    textEl.addEventListener('input', () => {
+                        block.content = textEl.innerHTML;
+                        updatePreview();
+                    });
+
+                    // 綁定上下移動與刪除
+                    blockDiv.querySelector('.move-up-btn').addEventListener('click', () => moveBlock(index, -1));
+                    blockDiv.querySelector('.move-down-btn').addEventListener('click', () => moveBlock(index, 1));
+                    blockDiv.querySelector('.del-block-btn').addEventListener('click', () => deleteBlock(index));
+
+                    finalReportContainer.appendChild(blockDiv);
+                });
+
+                updatePreview();
+            }
+
+            function moveBlock(index, direction) {
+                if (index + direction < 0 || index + direction >= reportBlocksData.length) return;
+                const temp = reportBlocksData[index];
+                reportBlocksData[index] = reportBlocksData[index + direction];
+                reportBlocksData[index + direction] = temp;
+                renderReportBlocks();
+            }
+
+            function deleteBlock(index) {
+                // 如果刪除的是來自摘要的內容，我們不回朔刪除區塊2的排序(保留彈性)，只在第三區塊移除
+                reportBlocksData.splice(index, 1);
+                renderReportBlocks();
+            }
+
+            btnAddParagraph.addEventListener('click', () => {
+                reportBlocksData.push({
+                    id: `block_custom_${Date.now()}`,
+                    content: '',
+                    colorClass: 'bg-gray-200'
+                });
+                renderReportBlocks();
+            });
+
+            // --- 關連詞 ---
+            const connectiveGroups = [
+                { name: '原因×結果', tone: 'blue', sections: [
+                    { label: '原因', words: ['因為', '由於', '既然', '之所以⋯⋯是因為'] },
+                    { label: '結果', words: ['所以', '因此', '於是', '以致', '導致', '使得', '結果', '正因如此'] },
+                    { label: '組合', words: ['因為⋯⋯所以', '由於⋯⋯因此', '之所以⋯⋯是因為'] }
+                ]},
+                { name: '順序×時間', tone: 'orange', sections: [
+                    { label: '開頭', words: ['首先', '第一', '一開始', '最初'] },
+                    { label: '接續', words: ['接著', '然後', '再來', '其次', '第二'] },
+                    { label: '收尾', words: ['最後', '最終', '到最後'] },
+                    { label: '時間點', words: ['當⋯⋯的時候', '在⋯⋯之前／之後', '一⋯⋯就'] }
+                ]},
+                { name: '並列×添加', tone: 'teal', sections: [
+                    { label: '並列', words: ['而且', '並且', '同時', '也', '又'] },
+                    { label: '添加', words: ['此外', '另外', '再加上', '不僅如此', '更重要的是'] },
+                    { label: '組合', words: ['一方面⋯⋯另一方面', '不只⋯⋯還', '既⋯⋯又'] }
+                ]},
+                { name: '轉折×對比', tone: 'purple', sections: [
+                    { label: '轉折', words: ['但是', '可是', '不過', '然而', '卻'] },
+                    { label: '出乎意料', words: ['沒想到', '竟然', '反而', '事實上'] },
+                    { label: '對比', words: ['相反地', '相較之下', '與其⋯⋯不如'] },
+                    { label: '組合', words: ['雖然⋯⋯但是', '儘管⋯⋯仍然'] }
+                ]},
+                { name: '條件×假設', tone: 'cyan', sections: [
+                    { label: '條件', words: ['只要⋯⋯就', '只有⋯⋯才', '除非⋯⋯否則'] },
+                    { label: '假設', words: ['如果', '假如', '要是', '萬一', '倘若'] },
+                    { label: '無論', words: ['不管', '無論', '不論⋯⋯都'] }
+                ]},
+                { name: '正反目的', tone: 'lime', sections: [
+                    { label: '', words: ['為了', '以便', '才能', '免得', '以免', '避免'] }
+                ]},
+                { name: '舉例×說明', tone: 'amber', sections: [
+                    { label: '舉例', words: ['例如', '像是', '比方說', '舉例來說', '以⋯⋯為例'] },
+                    { label: '說明', words: ['也就是說', '換句話說', '簡單來說', '具體而言'] },
+                    { label: '限定', words: ['其中', '特別是', '尤其是'] }
+                ]},
+                { name: '推論×判斷', tone: 'indigo', sections: [
+                    { label: '', words: ['可見', '由此推論', '這表示', '這說明了', '看得出來', '顯示', '意味著', '換言之'] }
+                ]},
+                { name: '強調×程度', tone: 'rose', sections: [
+                    { label: '強調', words: ['其實', '事實上', '更何況', '甚至', '根本', '正是'] },
+                    { label: '遞進', words: ['不但⋯⋯而且', '越⋯⋯越', '不僅⋯⋯更'] }
+                ]},
+                { name: '綜合×歸納', tone: 'emerald', sections: [
+                    { label: '', words: ['總之', '整體而言', '綜合以上', '由此看來', '由此可見', '最後我們可以發現'] }
+                ]}
+            ];
+
+            // 每一類的配色（Tailwind 是掃描原始碼產生樣式，類名必須完整寫出來，不能用字串拼接）
+            const connTone = {
+                blue:    { chip: 'bg-blue-100 text-blue-700 border-blue-200',       chipOn: 'bg-blue-600 text-white border-blue-600',       label: 'text-blue-600' },
+                orange:  { chip: 'bg-orange-100 text-orange-700 border-orange-200', chipOn: 'bg-orange-600 text-white border-orange-600',   label: 'text-orange-600' },
+                teal:    { chip: 'bg-teal-100 text-teal-700 border-teal-200',       chipOn: 'bg-teal-600 text-white border-teal-600',       label: 'text-teal-600' },
+                purple:  { chip: 'bg-purple-100 text-purple-700 border-purple-200', chipOn: 'bg-purple-600 text-white border-purple-600',   label: 'text-purple-600' },
+                cyan:    { chip: 'bg-cyan-100 text-cyan-700 border-cyan-200',       chipOn: 'bg-cyan-600 text-white border-cyan-600',       label: 'text-cyan-600' },
+                lime:    { chip: 'bg-lime-100 text-lime-700 border-lime-200',       chipOn: 'bg-lime-600 text-white border-lime-600',       label: 'text-lime-600' },
+                amber:   { chip: 'bg-amber-100 text-amber-700 border-amber-200',    chipOn: 'bg-amber-600 text-white border-amber-600',     label: 'text-amber-600' },
+                indigo:  { chip: 'bg-indigo-100 text-indigo-700 border-indigo-200', chipOn: 'bg-indigo-600 text-white border-indigo-600',   label: 'text-indigo-600' },
+                rose:    { chip: 'bg-rose-100 text-rose-700 border-rose-200',       chipOn: 'bg-rose-600 text-white border-rose-600',       label: 'text-rose-600' },
+                emerald: { chip: 'bg-emerald-100 text-emerald-700 border-emerald-200', chipOn: 'bg-emerald-600 text-white border-emerald-600', label: 'text-emerald-600' }
+            };
+
+            const connCategories = document.getElementById('connCategories');
+            const connPanel = document.getElementById('connPanel');
+            let openConnIndex = null;
+
+            // 記住報告區最近一次的游標位置。
+            // 點按鈕時焦點會離開段落，document.activeElement 就不再是段落，
+            // 所以必須先把游標位置存起來，這正是原本「點了沒反應」的原因。
+            let lastReportRange = null;
+            document.addEventListener('selectionchange', () => {
+                const sel = window.getSelection();
+                if (!sel.rangeCount) return;
+                const r = sel.getRangeAt(0);
+                let node = r.commonAncestorContainer;
+                if (node.nodeType !== Node.ELEMENT_NODE) node = node.parentNode;
+                if (node && node.closest && node.closest('.report-text')) {
+                    lastReportRange = r.cloneRange();
+                }
+            });
+
+            function insertConnective(word) {
+                let node = lastReportRange && lastReportRange.commonAncestorContainer;
+                if (node && node.nodeType !== Node.ELEMENT_NODE) node = node.parentNode;
+                const target = node && node.closest ? node.closest('.report-text') : null;
+
+                // 段落若已被重繪或刪除，存下來的位置就失效了
+                if (!target || !finalReportContainer.contains(target)) {
+                    alert('請先點一下要插入關連詞的段落，游標停在想插入的位置，再選詞。');
+                    return;
+                }
+
+                target.focus();
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(lastReportRange);
+
+                lastReportRange.deleteContents();
+                const textNode = document.createTextNode(word);
+                lastReportRange.insertNode(textNode);
+
+                // 游標移到插入文字的後面，方便連續插入
+                const after = document.createRange();
+                after.setStartAfter(textNode);
+                after.collapse(true);
+                sel.removeAllRanges();
+                sel.addRange(after);
+                lastReportRange = after.cloneRange();
+
+                // 觸發 input 讓資料模型與預覽同步
+                target.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+
+            function renderConnCategories() {
+                connCategories.innerHTML = '';
+                connectiveGroups.forEach((group, i) => {
+                    const tone = connTone[group.tone];
+                    // 固定五欄，每顆等寬；窄螢幕靠縮字級塞下，不改欄數
+                    const btn = document.createElement('button');
+                    btn.className = 'conn-cat-btn w-full px-1 py-2 text-xs sm:text-sm md:text-base font-bold rounded-lg border shadow-sm transition text-center whitespace-nowrap ' +
+                        (openConnIndex === i ? tone.chipOn : tone.chip);
+
+                    const dot = document.createElement('span');
+                    dot.className = 'mr-1 opacity-70';
+                    dot.textContent = '●';
+                    btn.appendChild(dot);
+
+                    // 有「×」的名稱把符號淡化，讓兩側的詞先被讀到；沒有的就整個直接顯示
+                    const parts = group.name.split('×');
+                    btn.appendChild(document.createTextNode(parts[0]));
+                    if (parts.length > 1) {
+                        const times = document.createElement('span');
+                        times.className = 'opacity-50 mx-0.5 font-normal';
+                        times.textContent = '×';
+                        btn.appendChild(times);
+                        btn.appendChild(document.createTextNode(parts[1]));
+                    }
+                    btn.addEventListener('mousedown', e => e.preventDefault());
+                    btn.addEventListener('click', () => {
+                        openConnIndex = (openConnIndex === i) ? null : i;
+                        renderConnCategories();
+                        renderConnPanel();
+                    });
+                    connCategories.appendChild(btn);
+                });
+            }
+
+            function makeWordButton(word) {
+                const b = document.createElement('button');
+                b.className = 'conn-btn px-3 py-1.5 text-base font-medium rounded shadow-sm';
+                b.textContent = word;
+                // 不搶焦點，否則段落的游標位置會被清掉
+                b.addEventListener('mousedown', e => e.preventDefault());
+                b.addEventListener('click', () => insertConnective(word));
+                return b;
+            }
+
+            function renderConnPanel() {
+                if (openConnIndex === null) {
+                    connPanel.classList.add('hidden');
+                    connPanel.innerHTML = '';
+                    return;
+                }
+                const group = connectiveGroups[openConnIndex];
+                const tone = connTone[group.tone];
+                connPanel.classList.remove('hidden');
+                connPanel.innerHTML = '';
+
+                // 只要這一類有任何子標籤，就統一用「固定標籤欄 + 詞彙欄」的格線，
+                // 詞再多也只在右欄內換行，標籤永遠靠齊在左邊
+                const hasLabels = group.sections.some(s => s.label);
+
+                group.sections.forEach((section, i) => {
+                    const row = document.createElement('div');
+                    const gap = i < group.sections.length - 1 ? ' mb-2' : '';
+
+                    const box = document.createElement('div');
+                    box.className = 'flex flex-wrap gap-2';
+                    section.words.forEach(w => box.appendChild(makeWordButton(w)));
+
+                    if (hasLabels) {
+                        row.className = 'grid items-start gap-x-3' + gap;
+                        row.style.gridTemplateColumns = '4.5rem minmax(0, 1fr)';
+                        const tag = document.createElement('span');
+                        tag.className = `text-sm font-bold ${tone.label} pt-2`;
+                        tag.textContent = section.label || '';
+                        row.appendChild(tag);
+                        row.appendChild(box);
+                    } else {
+                        row.className = gap.trim();
+                        row.appendChild(box);
+                    }
+                    connPanel.appendChild(row);
+                });
+            }
+
+            renderConnCategories();
+
+            document.querySelectorAll('.color-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault(); // 避免按鈕奪取焦點
+
+                    const colorHex = e.target.dataset.color;
+                    const selection = window.getSelection();
+
+                    // 確保有選取範圍，且是在 report-text 內部
+                    if (!selection.rangeCount) return;
+
+                    let range = selection.getRangeAt(0);
+                    let activeEl = range.commonAncestorContainer;
+
+                    // 尋找最近的包含 report-text class 的祖先元素
+                    while (activeEl && activeEl.nodeType !== Node.ELEMENT_NODE) {
+                        activeEl = activeEl.parentNode;
+                    }
+                    if (activeEl && !activeEl.classList.contains('report-text')) {
+                        activeEl = activeEl.closest('.report-text');
+                    }
+
+                    if (!activeEl) {
+                         alert('請先點擊要輸入文字的段落位置，或反白要變色的文字。');
+                         return;
+                    }
+
+                    if (!range.collapsed) {
+                        // 如果有反白文字，用 document.execCommand (雖然廢棄但大部分瀏覽器仍支援用於 contenteditable)
+                        document.execCommand('styleWithCSS', false, true);
+                        document.execCommand('foreColor', false, colorHex);
+                    } else {
+                        // 如果只是游標停留在某處，插入一個帶顏色的空 span
+                        const span = document.createElement('span');
+                        span.style.color = colorHex;
+                        // 插入一個不可見的零寬空白，確保 span 有內容可以讓游標停駐
+                        span.innerHTML = '&#8203;';
+
+                        range.insertNode(span);
+
+                        // 將游標移到 span 的內部（零寬空白之後）
+                        range.setStart(span.firstChild, 1);
+                        range.setEnd(span.firstChild, 1);
+                        selection.removeAllRanges();
+                        selection.addRange(range);
+                    }
+
+                    // 觸發 input 事件以更新資料模型與預覽
+                    const evt = new Event('input', { bubbles: true });
+                    activeEl.dispatchEvent(evt);
+                });
+            });
+
+            // --- 區塊4：即時預覽與複製 ---
+            function updatePreview() {
+                const blocks = finalReportContainer.querySelectorAll('.report-block');
+                if(blocks.length === 0) {
+                    finalPreviewArea.innerHTML = '<div class="text-gray-400 text-sm text-center py-10 font-medium tracking-widest flex items-center justify-center h-full">同步預覽將顯示於此</div>';
+                    return;
+                }
+
+                let finalHtml = '';
+                blocks.forEach((block, index) => {
+                    const textContent = block.querySelector('.report-text').innerHTML;
+                    if(textContent.trim() !== '' && textContent !== '<br>') {
+                        const bgClass = reportBlocksData[index].colorClass || 'bg-gray-200';
+                        const partName = getChinesePartName(index);
+                        finalHtml += `
+                            <div class="mb-4 text-gray-800 leading-relaxed flex flex-col sm:flex-row items-start sm:items-baseline gap-1 sm:gap-2">
+                                <span class="inline-block ${bgClass} text-gray-700 text-xs font-bold px-2 py-0.5 rounded shadow-sm shrink-0 mt-1">${partName}</span>
+                                <div>${textContent}</div>
+                            </div>
+                        `;
+                    }
+                });
+
+                if(finalHtml === '') {
+                    finalPreviewArea.innerHTML = '<div class="text-gray-400 text-sm text-center py-10 font-medium tracking-widest flex items-center justify-center h-full">同步預覽將顯示於此</div>';
+                } else {
+                    finalPreviewArea.innerHTML = finalHtml;
+                }
+
+                // 報告區的每次重繪與編輯都會走到這裡，順道存檔
+                scheduleSave();
+            }
+
+            btnCopy.addEventListener('click', () => {
+                if(!finalPreviewArea.textContent.trim() || finalPreviewArea.querySelector('.text-gray-400')) {
+                    alert('沒有可複製的內容');
+                    return;
+                }
+
+                let textToCopy = '';
+                const blocks = finalReportContainer.querySelectorAll('.report-text');
+                blocks.forEach(block => {
+                    const text = block.innerText.trim(); // 取得純文字
+                    if(text) textToCopy += text + '\n\n';
+                });
+
+                const textArea = document.createElement("textarea");
+                textArea.value = textToCopy.trim();
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    const originalText = btnCopy.innerHTML;
+                    btnCopy.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg> 複製成功！';
+                    btnCopy.classList.replace('text-gray-700', 'text-emerald-600');
+                    btnCopy.classList.replace('bg-blue-100', 'bg-emerald-100');
+                    setTimeout(() => {
+                        btnCopy.innerHTML = originalText;
+                        btnCopy.classList.replace('text-emerald-600', 'text-gray-700');
+                        btnCopy.classList.replace('bg-emerald-100', 'bg-blue-100');
+                    }, 2000);
+                } catch (err) {
+                    alert('複製失敗，請手動選取複製。');
+                }
+                document.body.removeChild(textArea);
+            });
+
+            // 初始化啟動：有存檔就接續上次，沒有才開一題空白
+            if (!loadState()) {
+                createNewQuestion();
+                setSaveStatus('自動儲存已開啟', 'idle');
+            }
+        });
+    </script>
+</body>
+</html>
